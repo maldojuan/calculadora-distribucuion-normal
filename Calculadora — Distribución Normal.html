@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculadora — Distribución Normal</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f5f0;
+      color: #1a1a1a;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 500;
+      margin-bottom: 1.5rem;
+      color: #1a1a1a;
+    }
+    .container {
+      max-width: 740px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid #e0e0d8;
+      padding: 1.5rem;
+    }
+
+    /* Mode buttons */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 1.5rem;
+    }
+    .mode-btn {
+      padding: 9px 8px;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid #d0d0c8;
+      background: #f5f5f0;
+      color: #555;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      font-family: inherit;
+    }
+    .mode-btn.active {
+      background: #e8f0fb;
+      color: #185FA5;
+      border-color: #b5d4f4;
+      font-weight: 500;
+    }
+
+    /* Inputs */
+    .params-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+    .limits-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+    label {
+      font-size: 12px;
+      color: #666;
+      display: block;
+      margin-bottom: 4px;
+    }
+    input[type="number"], select {
+      width: 100%;
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid #d0d0c8;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      color: #1a1a1a;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type="number"]:focus, select:focus {
+      border-color: #378add;
+    }
+
+    /* Chart */
+    .chart-wrapper {
+      position: relative;
+      width: 100%;
+      height: 220px;
+      margin-bottom: 1rem;
+    }
+
+    /* Result cards */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+    .card {
+      background: #f5f5f0;
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: center;
+    }
+    .card-label {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 4px;
+    }
+    .card-value {
+      font-size: 22px;
+      font-weight: 500;
+      color: #1a1a1a;
+    }
+
+    /* Steps */
+    .steps-box {
+      background: #f5f5f0;
+      border-radius: 8px;
+      padding: 1rem;
+      font-size: 13px;
+      color: #555;
+      line-height: 1.8;
+    }
+    .steps-box strong {
+      font-size: 12px;
+      color: #1a1a1a;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Calculadora — Distribución Normal</h1>
+
+  <div class="mode-grid">
+    <button class="mode-btn active" onclick="setMode('left')" id="btn-left">P(X &lt; a)</button>
+    <button class="mode-btn" onclick="setMode('right')" id="btn-right">P(X &gt; a)</button>
+    <button class="mode-btn" onclick="setMode('between')" id="btn-between">P(a &lt; X &lt; b)</button>
+    <button class="mode-btn" onclick="setMode('outside')" id="btn-outside">P(X &lt; a ó X &gt; b)</button>
+    <button class="mode-btn" onclick="setMode('conditional')" id="btn-conditional">P(X &gt; b | X &gt; a)</button>
+    <button class="mode-btn" onclick="setMode('zstandard')" id="btn-zstandard">Solo Z estándar</button>
+  </div>
+
+  <div class="params-grid" id="params-row">
+    <div>
+      <label>Media (μ)</label>
+      <input type="number" id="media" value="0" step="any" oninput="calc()">
+    </div>
+    <div>
+      <label>D.E. (σ) o Varianza</label>
+      <input type="number" id="sigma" value="1" step="any" oninput="calc()">
+    </div>
+    <div>
+      <label>Tipo de ingreso</label>
+      <select id="var-mode" onchange="calc()">
+        <option value="sd">Es desviación típica</option>
+        <option value="var">Es varianza</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="limits-grid">
+    <div id="a-box">
+      <label id="a-label">Límite a</label>
+      <input type="number" id="val-a" value="0" step="any" oninput="calc()">
+    </div>
+    <div id="b-box" class="hidden">
+      <label id="b-label">Límite b</label>
+      <input type="number" id="val-b" value="1" step="any" oninput="calc()">
+    </div>
+  </div>
+
+  <div id="pop-box" style="margin-bottom:1rem;">
+    <label>Población total (opcional — para calcular cantidad de personas)</label>
+    <input type="number" id="pop" value="" placeholder="ej: 10000" oninput="calc()">
+  </div>
+
+  <div class="chart-wrapper">
+    <canvas id="chart" role="img" aria-label="Gráfico de distribución normal"></canvas>
+  </div>
+
+  <div class="cards-grid">
+    <div class="card">
+      <div class="card-label">Probabilidad</div>
+      <div class="card-value" id="res-prob">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Porcentaje</div>
+      <div class="card-value" id="res-pct">—</div>
+    </div>
+    <div class="card hidden" id="card-pop">
+      <div class="card-label">Personas / unidades</div>
+      <div class="card-value" id="res-pop">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Valor Z</div>
+      <div class="card-value" id="res-z" style="font-size:16px;">—</div>
+    </div>
+  </div>
+
+  <div class="steps-box" id="res-steps"></div>
+</div>
+
+<script>
+  let mode = 'left';
+  let chartInst = null;
+
+  function erf(x) {
+    const a1=0.254829592,a2=-0.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=0.3275911;
+    const sign = x < 0 ? -1 : 1;
+    x = Math.abs(x);
+    const t = 1/(1+p*x);
+    const y = 1-(((((a5*t+a4)*t)+a3)*t+a2)*t+a1)*t*Math.exp(-x*x);
+    return sign*y;
+  }
+
+  function Phi(z) { return 0.5*(1+erf(z/Math.sqrt(2))); }
+
+  function normPdf(x, mu, sigma) {
+    return (1/(sigma*Math.sqrt(2*Math.PI)))*Math.exp(-0.5*((x-mu)/sigma)**2);
+  }
+
+  function r(v, d=4) { return parseFloat(v.toFixed(d)); }
+  function pct(v) { return (v*100).toFixed(2)+'%'; }
+
+  function setMode(m) {
+    mode = m;
+    ['left','right','between','outside','conditional','zstandard'].forEach(x => {
+      const b = document.getElementById('btn-'+x);
+      b.classList.toggle('active', x===m);
+    });
+    document.getElementById('b-box').classList.toggle('hidden', !['between','outside','conditional'].includes(m));
+    document.getElementById('params-row').style.display = m==='zstandard' ? 'none' : 'grid';
+    const aLabel = document.getElementById('a-label');
+    if (m==='left') aLabel.textContent='Límite a  —  P(X < a)';
+    else if (m==='right') aLabel.textContent='Límite a  —  P(X > a)';
+    else if (m==='zstandard') aLabel.textContent='Valor Z';
+    else aLabel.textContent='Límite a';
+    calc();
+  }
+
+  function getInputs() {
+    const mu = parseFloat(document.getElementById('media').value)||0;
+    const rawS = parseFloat(document.getElementById('sigma').value)||1;
+    const varMode = document.getElementById('var-mode').value;
+    const sigma = varMode==='var' ? Math.sqrt(rawS) : rawS;
+    const a = parseFloat(document.getElementById('val-a').value)||0;
+    const b = parseFloat(document.getElementById('val-b').value)||0;
+    const pop = parseFloat(document.getElementById('pop').value)||null;
+    return {mu, sigma, a, b, pop};
+  }
+
+  function calcResult() {
+    const {mu, sigma, a, b, pop} = getInputs();
+    let prob, z1, z2, steps='', zDisplay='';
+
+    if (mode==='left') {
+      z1 = (a-mu)/sigma;
+      prob = Phi(z1);
+      zDisplay = 'Z = '+r(z1,4);
+      steps = `Z = (${a} − ${mu}) / ${r(sigma,4)} = ${r(z1,4)}<br>P(X < ${a}) = Φ(${r(z1,4)}) = <strong>${r(prob,4)}</strong>`;
+    } else if (mode==='right') {
+      z1 = (a-mu)/sigma;
+      prob = 1-Phi(z1);
+      zDisplay = 'Z = '+r(z1,4);
+      steps = `Z = (${a} − ${mu}) / ${r(sigma,4)} = ${r(z1,4)}<br>P(X > ${a}) = 1 − Φ(${r(z1,4)}) = 1 − ${r(Phi(z1),4)} = <strong>${r(prob,4)}</strong>`;
+    } else if (mode==='between') {
+      z1 = (a-mu)/sigma;
+      z2 = (b-mu)/sigma;
+      prob = Phi(z2)-Phi(z1);
+      zDisplay = 'Z₁='+r(z1,4)+'  Z₂='+r(z2,4);
+      steps = `Z₁ = (${a} − ${mu}) / ${r(sigma,4)} = ${r(z1,4)}<br>Z₂ = (${b} − ${mu}) / ${r(sigma,4)} = ${r(z2,4)}<br>P(${a} < X < ${b}) = Φ(${r(z2,4)}) − Φ(${r(z1,4)}) = ${r(Phi(z2),4)} − ${r(Phi(z1),4)} = <strong>${r(prob,4)}</strong>`;
+    } else if (mode==='outside') {
+      z1 = (a-mu)/sigma;
+      z2 = (b-mu)/sigma;
+      prob = Phi(z1)+(1-Phi(z2));
+      zDisplay = 'Z₁='+r(z1,4)+'  Z₂='+r(z2,4);
+      steps = `Z₁ = (${a} − ${mu}) / ${r(sigma,4)} = ${r(z1,4)}<br>Z₂ = (${b} − ${mu}) / ${r(sigma,4)} = ${r(z2,4)}<br>P fuera = Φ(${r(z1,4)}) + [1−Φ(${r(z2,4)})] = ${r(Phi(z1),4)} + ${r(1-Phi(z2),4)} = <strong>${r(prob,4)}</strong>`;
+    } else if (mode==='conditional') {
+      z1 = (a-mu)/sigma;
+      z2 = (b-mu)/sigma;
+      const pA = 1-Phi(z1);
+      const pAandB = 1-Phi(z2);
+      prob = pAandB/pA;
+      zDisplay = 'Z_a='+r(z1,4)+'  Z_b='+r(z2,4);
+      steps = `Condición: X > ${a}, buscar P(X > ${b} | X > ${a})<br>Z_a = ${r(z1,4)} → P(X > ${a}) = ${r(pA,4)}<br>Z_b = ${r(z2,4)} → P(X > ${b}) = ${r(pAandB,4)}<br>P(X>${b} | X>${a}) = ${r(pAandB,4)} / ${r(pA,4)} = <strong>${r(prob,4)}</strong>`;
+    } else if (mode==='zstandard') {
+      z1 = a;
+      prob = Phi(z1);
+      zDisplay = 'Z = '+r(z1,4);
+      steps = `P(Z ≤ ${r(z1,4)}) = Φ(${r(z1,4)}) = <strong>${r(prob,4)}</strong>`;
+    }
+
+    let popResult = null;
+    if (pop && !isNaN(pop)) popResult = Math.round(prob*pop);
+
+    return {prob, z1, z2, zDisplay, steps, popResult, mu, sigma, a, b};
+  }
+
+  function updateChart(res) {
+    const {mu, sigma, a, b} = res;
+    const realMu = mode==='zstandard' ? 0 : mu;
+    const realS = mode==='zstandard' ? 1 : sigma;
+    const span = 4*realS;
+    const xMin = realMu-span, xMax = realMu+span;
+    const N = 300;
+    const xs = [], ys = [];
+    for (let i=0;i<=N;i++) { const x=xMin+i*(xMax-xMin)/N; xs.push(x); ys.push(normPdf(x,realMu,realS)); }
+
+    let fillXs=[], fillYs=[];
+    if (mode==='left'||mode==='zstandard') {
+      for (let i=0;i<=N;i++) { if(xs[i]<=a){fillXs.push(xs[i]);fillYs.push(ys[i]);} }
+    } else if (mode==='right') {
+      for (let i=0;i<=N;i++) { if(xs[i]>=a){fillXs.push(xs[i]);fillYs.push(ys[i]);} }
+    } else if (mode==='between') {
+      for (let i=0;i<=N;i++) { if(xs[i]>=a&&xs[i]<=b){fillXs.push(xs[i]);fillYs.push(ys[i]);} }
+    } else if (mode==='outside') {
+      for (let i=0;i<=N;i++) { if(xs[i]<=a||xs[i]>=b){fillXs.push(xs[i]);fillYs.push(ys[i]);} }
+    } else if (mode==='conditional') {
+      for (let i=0;i<=N;i++) { if(xs[i]>=b){fillXs.push(xs[i]);fillYs.push(ys[i]);} }
+    }
+
+    const mainData = xs.map((x,i)=>({x,y:ys[i]}));
+    const fillData = fillXs.map((x,i)=>({x,y:fillYs[i]}));
+
+    if (chartInst) { chartInst.destroy(); }
+    const ctx = document.getElementById('chart').getContext('2d');
+    chartInst = new Chart(ctx, {
+      type: 'scatter',
+      data: {
+        datasets: [
+          { label: 'Área', data: fillData, showLine:true, fill:true, backgroundColor:'rgba(55,138,221,0.25)', borderColor:'rgba(55,138,221,0.0)', borderWidth:0, pointRadius:0 },
+          { label: 'Curva normal', data: mainData, showLine:true, fill:false, borderColor:'#185FA5', borderWidth:2, pointRadius:0 }
+        ]
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false, animation:{duration:200},
+        plugins:{ legend:{display:false}, tooltip:{enabled:false} },
+        scales:{
+          x:{ type:'linear', grid:{color:'rgba(0,0,0,0.06)'}, ticks:{color:'#888', font:{size:11}} },
+          y:{ grid:{color:'rgba(0,0,0,0.06)'}, ticks:{color:'#888', font:{size:11}} }
+        }
+      }
+    });
+  }
+
+  function calc() {
+    const res = calcResult();
+    document.getElementById('res-prob').textContent = r(res.prob,4);
+    document.getElementById('res-pct').textContent = pct(res.prob);
+    document.getElementById('res-z').textContent = res.zDisplay;
+    document.getElementById('res-steps').innerHTML = '<strong>Resolución paso a paso:</strong><br>' + res.steps;
+
+    const cardPop = document.getElementById('card-pop');
+    if (res.popResult !== null) {
+      cardPop.classList.remove('hidden');
+      document.getElementById('res-pop').textContent = res.popResult;
+    } else {
+      cardPop.classList.add('hidden');
+    }
+
+    updateChart(res);
+  }
+
+  setMode('left');
+</script>
+</body>
+</html>
