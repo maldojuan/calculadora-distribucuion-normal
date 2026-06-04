@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculadora — Estadística</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f5f0;
+      color: #1a1a1a;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+    h1 { font-size: 20px; font-weight: 500; margin-bottom: 1.5rem; }
+    .container { max-width: 760px; margin: 0 auto; background: #fff; border-radius: 12px; border: 1px solid #e0e0d8; padding: 1.5rem; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .tab-btn {
+      flex: 1; min-width: 140px; padding: 10px 8px; font-size: 13px;
+      border-radius: 8px; border: 1px solid #d0d0c8; background: #f5f5f0;
+      color: #555; cursor: pointer; font-family: inherit; transition: all 0.15s;
+    }
+    .tab-btn.active { background: #e8f0fb; color: #185FA5; border-color: #b5d4f4; font-weight: 500; }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    label { font-size: 12px; color: #666; display: block; margin-bottom: 4px; }
+    input[type="number"], select {
+      width: 100%; height: 36px; padding: 0 10px;
+      border: 1px solid #d0d0c8; border-radius: 8px;
+      font-size: 14px; font-family: inherit; background: #fff; color: #1a1a1a;
+      outline: none; transition: border-color 0.15s;
+    }
+    input[type="number"]:focus, select:focus { border-color: #378add; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
+    .grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 1rem; }
+    .grid-modes-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
+    .grid-modes-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 1rem; }
+
+    .mode-btn {
+      padding: 9px 8px; font-size: 12px; border-radius: 8px;
+      border: 1px solid #d0d0c8; background: #f5f5f0; color: #555;
+      cursor: pointer; font-family: inherit; transition: all 0.15s;
+    }
+    .mode-btn.active { background: #e8f0fb; color: #185FA5; border-color: #b5d4f4; font-weight: 500; }
+
+    .card { background: #f5f5f0; border-radius: 8px; padding: 1rem; text-align: center; }
+    .card-label { font-size: 12px; color: #666; margin-bottom: 4px; }
+    .card-value { font-size: 22px; font-weight: 500; color: #1a1a1a; }
+
+    .chart-wrap { position: relative; width: 100%; height: 210px; margin-bottom: 1rem; }
+    .steps { background: #f5f5f0; border-radius: 8px; padding: 1rem; font-size: 13px; color: #555; line-height: 1.8; }
+    .steps strong { color: #1a1a1a; font-size: 12px; }
+
+    .row-item { display: grid; grid-template-columns: 1fr 1fr 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .row-item input { height: 32px; }
+    .del-btn {
+      height: 32px; width: 32px; border-radius: 8px; border: 1px solid #d0d0c8;
+      background: #f5f5f0; color: #555; cursor: pointer; font-size: 18px; font-family: inherit;
+    }
+    .add-btn {
+      font-size: 12px; padding: 6px 14px; border-radius: 8px;
+      border: 1px solid #d0d0c8; background: #fff; color: #555;
+      cursor: pointer; margin-bottom: 1rem; font-family: inherit;
+    }
+    .info-text { font-size: 13px; color: #666; margin-bottom: 1rem; line-height: 1.6; }
+    .hidden { display: none !important; }
+    .sum-ok { color: #1a7a3c; }
+    .sum-err { color: #c0392b; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Calculadora — Estadística</h1>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="setTab('discreta')">Variables discretas</button>
+    <button class="tab-btn" onclick="setTab('binomial')">Distribución binomial</button>
+    <button class="tab-btn" onclick="setTab('normal')">Distribución normal</button>
+  </div>
+
+  <!-- ======== DISCRETA ======== -->
+  <div class="panel active" id="panel-discreta">
+    <p class="info-text">Ingresá todos los valores posibles de X y sus probabilidades. Las probabilidades deben sumar 1.</p>
+    <div style="display:flex; gap:8px; margin-bottom:6px;">
+      <span style="flex:1; font-size:12px; color:#666; text-align:center;">Valor X</span>
+      <span style="flex:1; font-size:12px; color:#666; text-align:center;">P(X)</span>
+      <span style="width:32px;"></span>
+    </div>
+    <div id="discreta-rows"></div>
+    <button class="add-btn" onclick="addRow()">+ Agregar fila</button>
+    <div class="grid-auto">
+      <div class="card"><div class="card-label">Suma P(X)</div><div class="card-value" id="d-suma">—</div></div>
+      <div class="card"><div class="card-label">E(X) — Esperanza</div><div class="card-value" id="d-ex">—</div></div>
+      <div class="card"><div class="card-label">Var(X)</div><div class="card-value" id="d-vx">—</div></div>
+      <div class="card"><div class="card-label">D.E. σ(X)</div><div class="card-value" id="d-dx">—</div></div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart-discreta" role="img" aria-label="Gráfico de barras de la función de probabilidad discreta"></canvas></div>
+    <div class="steps" id="d-steps"></div>
+  </div>
+
+  <!-- ======== BINOMIAL ======== -->
+  <div class="panel" id="panel-binomial">
+    <p class="info-text">Distribución Binomial B(n, p). Ingresá los parámetros y elegí el tipo de cálculo.</p>
+    <div class="grid-2">
+      <div>
+        <label>n — cantidad de ensayos</label>
+        <input type="number" id="b-n" value="5" min="1" step="1" oninput="calcBin()">
+      </div>
+      <div>
+        <label>p — probabilidad de éxito (0 a 1)</label>
+        <input type="number" id="b-p" value="0.08" min="0" max="1" step="any" oninput="calcBin()">
+      </div>
+    </div>
+    <div class="grid-modes-3">
+      <button class="mode-btn active" id="bb-exact" onclick="setBinMode('exact')">P(X = k) exactamente</button>
+      <button class="mode-btn" id="bb-atmost" onclick="setBinMode('atmost')">P(X ≤ k) a lo más</button>
+      <button class="mode-btn" id="bb-atleast" onclick="setBinMode('atleast')">P(X ≥ k) al menos</button>
+    </div>
+    <div style="margin-bottom:1rem;">
+      <label id="b-k-label">k — número exacto de éxitos</label>
+      <input type="number" id="b-k" value="2" min="0" step="1" oninput="calcBin()">
+    </div>
+    <div class="grid-auto">
+      <div class="card"><div class="card-label">Probabilidad</div><div class="card-value" id="b-prob">—</div></div>
+      <div class="card"><div class="card-label">Porcentaje</div><div class="card-value" id="b-pct">—</div></div>
+      <div class="card"><div class="card-label">Media n·p</div><div class="card-value" id="b-media">—</div></div>
+      <div class="card"><div class="card-label">D.E. √(n·p·q)</div><div class="card-value" id="b-de">—</div></div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart-binomial" role="img" aria-label="Gráfico de la distribución binomial"></canvas></div>
+    <div class="steps" id="b-steps"></div>
+  </div>
+
+  <!-- ======== NORMAL ======== -->
+  <div class="panel" id="panel-normal">
+    <p class="info-text">Distribución Normal N(μ, σ). Elegí el tipo de probabilidad a calcular.</p>
+    <div class="grid-modes-2">
+      <button class="mode-btn active" id="nb-left" onclick="setNormMode('left')">P(X &lt; a)</button>
+      <button class="mode-btn" id="nb-right" onclick="setNormMode('right')">P(X &gt; a)</button>
+      <button class="mode-btn" id="nb-between" onclick="setNormMode('between')">P(a &lt; X &lt; b)</button>
+      <button class="mode-btn" id="nb-outside" onclick="setNormMode('outside')">P(X &lt; a ó X &gt; b)</button>
+      <button class="mode-btn" id="nb-conditional" onclick="setNormMode('conditional')">P(X &gt; b | X &gt; a)</button>
+      <button class="mode-btn" id="nb-zstandard" onclick="setNormMode('zstandard')">Solo Z estándar</button>
+    </div>
+    <div class="grid-3" id="n-params-row">
+      <div>
+        <label>Media (μ)</label>
+        <input type="number" id="n-media" value="0" step="any" oninput="calcNorm()">
+      </div>
+      <div>
+        <label>D.E. (σ) o Varianza</label>
+        <input type="number" id="n-sigma" value="1" step="any" oninput="calcNorm()">
+      </div>
+      <div>
+        <label>Tipo de ingreso</label>
+        <select id="n-varmode" onchange="calcNorm()">
+          <option value="sd">Desviación típica</option>
+          <option value="var">Varianza</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div>
+        <label id="n-a-label">Límite a</label>
+        <input type="number" id="n-a" value="0" step="any" oninput="calcNorm()">
+      </div>
+      <div id="n-b-box">
+        <label>Límite b</label>
+        <input type="number" id="n-b" value="1" step="any" oninput="calcNorm()">
+      </div>
+    </div>
+    <div style="margin-bottom:1rem;">
+      <label>Población total (opcional — para calcular cantidad de personas)</label>
+      <input type="number" id="n-pop" value="" placeholder="ej: 1500" oninput="calcNorm()">
+    </div>
+    <div class="grid-auto">
+      <div class="card"><div class="card-label">Probabilidad</div><div class="card-value" id="n-prob">—</div></div>
+      <div class="card"><div class="card-label">Porcentaje</div><div class="card-value" id="n-pct">—</div></div>
+      <div class="card hidden" id="n-card-pop"><div class="card-label">Cantidad</div><div class="card-value" id="n-pop-res">—</div></div>
+      <div class="card"><div class="card-label">Valor Z</div><div class="card-value" style="font-size:15px;" id="n-z">—</div></div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart-normal" role="img" aria-label="Gráfico de distribución normal con área coloreada"></canvas></div>
+    <div class="steps" id="n-steps"></div>
+  </div>
+
+</div>
+
+<script>
+// ─── TABS ───────────────────────────────────────────────
+function setTab(t) {
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>{
+    const names=['discreta','binomial','normal'];
+    b.classList.toggle('active', names[i]===t);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+t).classList.add('active');
+  if(t==='binomial') calcBin();
+  if(t==='normal') calcNorm();
+}
+
+// ─── DISCRETA ────────────────────────────────────────────
+let rows = [{x:'0',p:'0.5'},{x:'1',p:'0.3'},{x:'2',p:'0.2'}];
+let chartD = null;
+
+function renderRows() {
+  const cont = document.getElementById('discreta-rows');
+  cont.innerHTML = '';
+  rows.forEach((r,i) => {
+    const div = document.createElement('div');
+    div.className = 'row-item';
+    div.innerHTML = `
+      <input type="number" value="${r.x}" step="any" placeholder="X" oninput="rows[${i}].x=this.value;calcDiscreta()">
+      <input type="number" value="${r.p}" step="any" min="0" max="1" placeholder="P(X)" oninput="rows[${i}].p=this.value;calcDiscreta()">
+      <button class="del-btn" onclick="removeRow(${i})">×</button>
+    `;
+    cont.appendChild(div);
+  });
+  calcDiscreta();
+}
+
+function addRow() { rows.push({x:'',p:''}); renderRows(); }
+function removeRow(i) { rows.splice(i,1); renderRows(); }
+
+function calcDiscreta() {
+  const data = rows.map(r=>({x:parseFloat(r.x),p:parseFloat(r.p)})).filter(r=>!isNaN(r.x)&&!isNaN(r.p));
+  const suma = data.reduce((a,r)=>a+r.p,0);
+  const ex   = data.reduce((a,r)=>a+r.x*r.p,0);
+  const ex2  = data.reduce((a,r)=>a+r.x*r.x*r.p,0);
+  const vx   = ex2 - ex*ex;
+  const dx   = Math.sqrt(vx);
+
+  const sumaEl = document.getElementById('d-suma');
+  sumaEl.textContent = suma.toFixed(4);
+  sumaEl.className = 'card-value ' + (Math.abs(suma-1)<0.001 ? 'sum-ok' : 'sum-err');
+  document.getElementById('d-ex').textContent = ex.toFixed(4);
+  document.getElementById('d-vx').textContent = vx.toFixed(4);
+  document.getElementById('d-dx').textContent = dx.toFixed(4);
+  document.getElementById('d-steps').innerHTML =
+    `<strong>Resolución paso a paso:</strong><br>
+    E(X) = Σ xᵢ·P(xᵢ) = ${data.map(r=>`${r.x}×${r.p.toFixed(3)}`).join(' + ')} = <strong>${ex.toFixed(4)}</strong><br>
+    E(X²) = Σ xᵢ²·P(xᵢ) = ${data.map(r=>`${(r.x*r.x).toFixed(2)}×${r.p.toFixed(3)}`).join(' + ')} = ${ex2.toFixed(4)}<br>
+    Var(X) = E(X²) − [E(X)]² = ${ex2.toFixed(4)} − ${(ex*ex).toFixed(4)} = <strong>${vx.toFixed(4)}</strong><br>
+    σ(X) = √Var(X) = √${vx.toFixed(4)} = <strong>${dx.toFixed(4)}</strong>`;
+
+  if(chartD) chartD.destroy();
+  const ctx = document.getElementById('chart-discreta').getContext('2d');
+  chartD = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: data.map(r=>'X='+r.x), datasets:[{label:'P(X)', data:data.map(r=>r.p), backgroundColor:'rgba(55,138,221,0.35)', borderColor:'#185FA5', borderWidth:1.5}]},
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, max:1, grid:{color:'rgba(0,0,0,0.05)'}}, x:{grid:{display:false}}}}
+  });
+}
+
+// ─── BINOMIAL ────────────────────────────────────────────
+let binMode = 'exact';
+let chartB = null;
+
+function setBinMode(m) {
+  binMode = m;
+  ['exact','atmost','atleast'].forEach(x => {
+    document.getElementById('bb-'+x).classList.toggle('active', x===m);
+  });
+  const labels = {exact:'k — número exacto de éxitos', atmost:'k — como máximo k éxitos', atleast:'k — por lo menos k éxitos'};
+  document.getElementById('b-k-label').textContent = labels[m];
+  calcBin();
+}
+
+function comb(n,k) {
+  if(k<0||k>n) return 0;
+  if(k===0||k===n) return 1;
+  let r=1;
+  for(let i=0;i<k;i++) r=r*(n-i)/(i+1);
+  return Math.round(r);
+}
+
+function binomPmf(n,p,k) { return comb(n,k)*Math.pow(p,k)*Math.pow(1-p,n-k); }
+
+function calcBin() {
+  const n = parseInt(document.getElementById('b-n').value)||0;
+  const p = parseFloat(document.getElementById('b-p').value)||0;
+  const k = parseInt(document.getElementById('b-k').value)||0;
+  const q = 1-p;
+  let prob=0, steps='';
+  const C = comb(n,k);
+
+  if(binMode==='exact') {
+    prob = binomPmf(n,p,k);
+    steps = `P(X=${k}) = C(${n},${k}) · p^${k} · q^${n-k}<br>
+    = ${C} · ${p.toFixed(4)}^${k} · ${q.toFixed(4)}^${n-k}<br>
+    = ${C} · ${Math.pow(p,k).toFixed(6)} · ${Math.pow(q,n-k).toFixed(6)}<br>
+    = <strong>${prob.toFixed(4)}</strong>`;
+  } else if(binMode==='atmost') {
+    let desglose = [];
+    for(let i=0;i<=k;i++){const v=binomPmf(n,p,i); prob+=v; desglose.push(`P(X=${i}) = ${v.toFixed(4)}`);}
+    steps = `P(X≤${k}) = Σ P(X=i) para i=0..${k}<br>${desglose.join('<br>')}<br>Suma = <strong>${prob.toFixed(4)}</strong>`;
+  } else {
+    let desglose = [];
+    for(let i=k;i<=n;i++){const v=binomPmf(n,p,i); prob+=v; desglose.push(`P(X=${i}) = ${v.toFixed(4)}`);}
+    steps = `P(X≥${k}) = Σ P(X=i) para i=${k}..${n}<br>${desglose.join('<br>')}<br>Suma = <strong>${prob.toFixed(4)}</strong>`;
+  }
+
+  const media = n*p;
+  const de = Math.sqrt(n*p*q);
+  document.getElementById('b-prob').textContent  = prob.toFixed(4);
+  document.getElementById('b-pct').textContent   = (prob*100).toFixed(2)+'%';
+  document.getElementById('b-media').textContent = media.toFixed(4);
+  document.getElementById('b-de').textContent    = de.toFixed(4);
+  document.getElementById('b-steps').innerHTML   = '<strong>Resolución paso a paso:</strong><br>'+steps;
+
+  const labels=[], dataAll=[], dataHl=[];
+  for(let i=0;i<=n;i++){
+    labels.push('k='+i);
+    const v=binomPmf(n,p,i);
+    dataAll.push(v);
+    let hl=(binMode==='exact'&&i===k)||(binMode==='atmost'&&i<=k)||(binMode==='atleast'&&i>=k);
+    dataHl.push(hl?v:null);
+  }
+  if(chartB) chartB.destroy();
+  const ctx = document.getElementById('chart-binomial').getContext('2d');
+  chartB = new Chart(ctx,{
+    type:'bar',
+    data:{ labels, datasets:[
+      {label:'P(X=k)', data:dataAll, backgroundColor:'rgba(55,138,221,0.15)', borderColor:'#185FA5', borderWidth:1},
+      {label:'Seleccionado', data:dataHl, backgroundColor:'rgba(55,138,221,0.55)', borderColor:'#185FA5', borderWidth:1}
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}}, y:{beginAtZero:true, grid:{color:'rgba(0,0,0,0.05)'}}}}
+  });
+}
+
+// ─── NORMAL ──────────────────────────────────────────────
+let normMode = 'left';
+let chartN = null;
+
+function erf(x) {
+  const a1=0.254829592,a2=-0.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=0.3275911;
+  const sign=x<0?-1:1; x=Math.abs(x);
+  const t=1/(1+p*x);
+  return sign*(1-(((((a5*t+a4)*t)+a3)*t+a2)*t+a1)*t*Math.exp(-x*x));
+}
+function Phi(z){return 0.5*(1+erf(z/Math.sqrt(2)));}
+function normPdf(x,mu,s){return (1/(s*Math.sqrt(2*Math.PI)))*Math.exp(-0.5*((x-mu)/s)**2);}
+function r4(v){return parseFloat(v.toFixed(4));}
+
+function setNormMode(m) {
+  normMode=m;
+  ['left','right','between','outside','conditional','zstandard'].forEach(x=>{
+    document.getElementById('nb-'+x).classList.toggle('active', x===m);
+  });
+  document.getElementById('n-params-row').style.display = m==='zstandard'?'none':'grid';
+  document.getElementById('n-b-box').style.display = ['between','outside','conditional'].includes(m)?'block':'none';
+  const lmap={left:'Límite a — P(X < a)',right:'Límite a — P(X > a)',between:'Límite a',outside:'Límite a',conditional:'Límite a (condición X > a)',zstandard:'Valor Z'};
+  document.getElementById('n-a-label').textContent = lmap[m];
+  calcNorm();
+}
+
+function calcNorm() {
+  const mu    = parseFloat(document.getElementById('n-media').value)||0;
+  const raw   = parseFloat(document.getElementById('n-sigma').value)||1;
+  const sigma = document.getElementById('n-varmode').value==='var' ? Math.sqrt(raw) : raw;
+  const a     = parseFloat(document.getElementById('n-a').value)||0;
+  const b     = parseFloat(document.getElementById('n-b').value)||0;
+  const pop   = parseFloat(document.getElementById('n-pop').value)||null;
+  let prob, z1, z2, steps='', zDisplay='';
+
+  if(normMode==='left'){
+    z1=(a-mu)/sigma; prob=Phi(z1); zDisplay='Z = '+r4(z1);
+    steps=`Z = (${a} − ${mu}) / ${r4(sigma)} = ${r4(z1)}<br>P(X < ${a}) = Φ(${r4(z1)}) = <strong>${r4(prob)}</strong>`;
+  } else if(normMode==='right'){
+    z1=(a-mu)/sigma; prob=1-Phi(z1); zDisplay='Z = '+r4(z1);
+    steps=`Z = (${a} − ${mu}) / ${r4(sigma)} = ${r4(z1)}<br>P(X > ${a}) = 1 − Φ(${r4(z1)}) = 1 − ${r4(Phi(z1))} = <strong>${r4(prob)}</strong>`;
+  } else if(normMode==='between'){
+    z1=(a-mu)/sigma; z2=(b-mu)/sigma; prob=Phi(z2)-Phi(z1); zDisplay='Z₁='+r4(z1)+'  Z₂='+r4(z2);
+    steps=`Z₁ = (${a}−${mu})/${r4(sigma)} = ${r4(z1)}<br>Z₂ = (${b}−${mu})/${r4(sigma)} = ${r4(z2)}<br>P(${a}<X<${b}) = Φ(${r4(z2)}) − Φ(${r4(z1)}) = ${r4(Phi(z2))} − ${r4(Phi(z1))} = <strong>${r4(prob)}</strong>`;
+  } else if(normMode==='outside'){
+    z1=(a-mu)/sigma; z2=(b-mu)/sigma; prob=Phi(z1)+(1-Phi(z2)); zDisplay='Z₁='+r4(z1)+'  Z₂='+r4(z2);
+    steps=`Z₁=${r4(z1)}, Z₂=${r4(z2)}<br>P fuera = Φ(${r4(z1)}) + [1−Φ(${r4(z2)})] = ${r4(Phi(z1))} + ${r4(1-Phi(z2))} = <strong>${r4(prob)}</strong>`;
+  } else if(normMode==='conditional'){
+    z1=(a-mu)/sigma; z2=(b-mu)/sigma;
+    const pA=1-Phi(z1), pB=1-Phi(z2); prob=pB/pA; zDisplay='Za='+r4(z1)+'  Zb='+r4(z2);
+    steps=`P(X>${a}) = ${r4(pA)}<br>P(X>${b}) = ${r4(pB)}<br>P(X>${b} | X>${a}) = ${r4(pB)} / ${r4(pA)} = <strong>${r4(prob)}</strong>`;
+  } else {
+    z1=a; prob=Phi(z1); zDisplay='Z = '+r4(z1);
+    steps=`P(Z ≤ ${r4(z1)}) = Φ(${r4(z1)}) = <strong>${r4(prob)}</strong>`;
+  }
+
+  document.getElementById('n-prob').textContent = r4(prob);
+  document.getElementById('n-pct').textContent  = (prob*100).toFixed(2)+'%';
+  document.getElementById('n-z').textContent    = zDisplay;
+  document.getElementById('n-steps').innerHTML  = '<strong>Resolución paso a paso:</strong><br>'+steps;
+
+  const cardPop = document.getElementById('n-card-pop');
+  if(pop){ cardPop.classList.remove('hidden'); document.getElementById('n-pop-res').textContent = Math.round(prob*pop); }
+  else cardPop.classList.add('hidden');
+
+  const realMu=normMode==='zstandard'?0:mu, realS=normMode==='zstandard'?1:sigma;
+  const span=4*realS, xMin=realMu-span, xMax=realMu+span, N=300;
+  const xs=[], ys=[];
+  for(let i=0;i<=N;i++){const x=xMin+i*(xMax-xMin)/N; xs.push(x); ys.push(normPdf(x,realMu,realS));}
+  let fxs=[], fys=[];
+  if(normMode==='left'||normMode==='zstandard'){ for(let i=0;i<=N;i++){if(xs[i]<=a){fxs.push(xs[i]);fys.push(ys[i]);}}}
+  else if(normMode==='right'){ for(let i=0;i<=N;i++){if(xs[i]>=a){fxs.push(xs[i]);fys.push(ys[i]);}}}
+  else if(normMode==='between'){ for(let i=0;i<=N;i++){if(xs[i]>=a&&xs[i]<=b){fxs.push(xs[i]);fys.push(ys[i]);}}}
+  else if(normMode==='outside'){ for(let i=0;i<=N;i++){if(xs[i]<=a||xs[i]>=b){fxs.push(xs[i]);fys.push(ys[i]);}}}
+  else if(normMode==='conditional'){ for(let i=0;i<=N;i++){if(xs[i]>=b){fxs.push(xs[i]);fys.push(ys[i]);}}}
+
+  if(chartN) chartN.destroy();
+  const ctx = document.getElementById('chart-normal').getContext('2d');
+  chartN = new Chart(ctx,{type:'scatter',data:{datasets:[
+    {label:'Área',data:fxs.map((x,i)=>({x,y:fys[i]})),showLine:true,fill:true,backgroundColor:'rgba(55,138,221,0.25)',borderColor:'rgba(0,0,0,0)',borderWidth:0,pointRadius:0},
+    {label:'Curva',data:xs.map((x,i)=>({x,y:ys[i]})),showLine:true,fill:false,borderColor:'#185FA5',borderWidth:2,pointRadius:0}
+  ]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:150},plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{type:'linear',grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#888',font:{size:11}}},y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#888',font:{size:11}}}}}});
+}
+
+// ─── INIT ────────────────────────────────────────────────
+renderRows();
+calcBin();
+</script>
+</body>
+</html>
